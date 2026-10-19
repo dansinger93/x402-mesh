@@ -1,8 +1,8 @@
 # x402-mesh v0.1 — wire spec
 
-x402-mesh is a light extension of [x402](https://github.com/coinbase/x402) that adds two things on top of `402 Payment Required`: a peer menu and a settlement primitive. This document is the normative v0.1 spec.
+x402-mesh adds two things to agentic commerce: a peer menu and a settlement primitive. It was first specified as an extension of [x402](https://github.com/coinbase/x402)'s `402 Payment Required`, which remains the reference carrier in section 1. The same menu and referral token ride other rails (Stripe MPP, ACP, Google AP2, L402) through the bindings in [section 8](#8-rail-bindings). This document is the normative v0.1 spec.
 
-## 1. The 402 body
+## 1. The mesh menu (x402 binding)
 
 A 402 response from an x402-mesh-aware vendor carries a `mesh` object alongside the standard x402 `accepts[]`. Vanilla x402 clients read only `accepts[]` and are unaffected.
 
@@ -87,7 +87,7 @@ POST /api/x402-mesh/settle
 }
 ```
 
-The settlement service records the redemption under `jti`, then pays the referrer their commission. Settlement can be self-hosted, federated, or third-party. The spec does not mandate one rail; the reference implementation supports an atomic on-chain USDC split on Base, Stripe Connect, and manual invoicing.
+The settlement service records the redemption under `jti`, then pays the referrer their commission. Settlement can be self-hosted, federated, or third-party. The spec does not mandate one rail. The reference implementation supports an atomic on-chain USDC split on Base (x402 and L402), a Stripe Connect `application_fee` on the same charge (MPP and ACP), and manual invoicing. On AP2 the commission terms travel in the Payment Mandate and settle with the mandate's chosen method. See [section 8](#8-rail-bindings).
 
 ### Atomic on-chain split
 
@@ -152,3 +152,22 @@ The optional `act_chain` claim mirrors the actor-chain pattern (issuer, subject,
 - Token TTL: 5 minutes. Long enough for an agent to think, short enough that stale prices do not get redeemed.
 - Categories: lowercase, kebab-case. Not gatekept. The de-facto vocabulary emerges from usage.
 - Quality fields: optional but recommended. The spec mandates no quality framework; independent scorers can publish their own.
+
+## 8. Rail bindings
+
+The protocol core (sections 2 through 7: the referral token, settlement record, discovery, registry, identity, defaults) is rail-neutral. A binding only answers two questions: **where the peer menu is carried**, and **how the commission is split at settlement**. The bindings below are v0.1; new rails follow the same two-answer shape.
+
+| Rail | Menu carrier | Commission split | `payment_proof.kind` |
+|------|--------------|------------------|----------------------|
+| **x402** (Coinbase) | `mesh` object in the `402` body (section 1) | atomic on-chain `MeshSplitter` on Base | `tx_hash` |
+| **L402** (Lightning) | `mesh` object in the `402` body (section 1) | referrer payout over Lightning | `preimage` |
+| **Stripe MPP** (Stripe + Tempo) | `mesh` object in the payment-required / session response | Stripe Connect `application_fee` on the charge | `charge_id` |
+| **ACP** (OpenAI + Stripe) | `mesh` object attached to the product feed / checkout session | Stripe Connect `application_fee` | `charge_id` |
+| **Google AP2** | `alternatives[]` offered during the Cart / Intent Mandate exchange | commission terms in the Payment Mandate, settled by the mandate's method | `mandate_id` |
+
+Notes:
+
+- The `referral_token` (section 2) is unchanged across rails. On HTTP-402 rails it travels in the follow-up request; on MPP and ACP it travels in the Shared Payment Token metadata; on AP2 it is referenced by the Payment Mandate.
+- On the Stripe rails the shared settlement endpoint (section 3) is optional for moving money: the `application_fee` already routes the commission on the same charge, so `/settle` is used only for the cross-vendor redemption ledger and reputation signal, not the payout.
+- A vendor MAY support several rails at once by listing them in `payout_rails` (section 5). The menu then advertises each peer's accepted rails, so the agent settles on one both sides share.
+- Card-network agent programs (Visa Trusted Agent Protocol, Mastercard Agent Pay) are not separate bindings here: they settle underneath AP2 or ACP, which carry the mesh fields.
