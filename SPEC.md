@@ -1,4 +1,4 @@
-# x402-mesh v0.1 — wire spec
+# x402-mesh v0.1 - wire spec
 
 x402-mesh adds two things to agentic commerce: a peer menu and a settlement primitive. It was first specified as an extension of [x402](https://github.com/coinbase/x402)'s `402 Payment Required`, which remains the reference carrier in section 1. The same menu and referral token ride other rails (Stripe MPP, ACP, Google AP2, L402) through the bindings in [section 8](#8-rail-bindings). This document is the normative v0.1 spec.
 
@@ -38,11 +38,11 @@ A 402 response from an x402-mesh-aware vendor carries a `mesh` object alongside 
 
 ### Field requirements
 
-- `protocol` — exact string `x402-mesh/0.1`. Required.
-- `self.vendor_id` — short slug, must match the issuer's registry entry.
-- `self.price.amount_cents` — integer cents. `unit` is one of `per_call`, `per_token_in`, `per_token_out`, `per_kb`, `per_seat_month`, `flat`.
-- `alternatives[]` — 0 to 10 entries, ordered by the issuer's relevance judgement. `referral_token` is required for any entry the issuer wants attribution for; entries without a token are pure information.
-- `settle.url` — POST endpoint where the target vendor reports redemption.
+- `protocol` - exact string `x402-mesh/0.1`. Required.
+- `self.vendor_id` - short slug, must match the issuer's registry entry.
+- `self.price.amount_cents` - integer cents. `unit` is one of `per_call`, `per_token_in`, `per_token_out`, `per_kb`, `per_seat_month`, `flat`.
+- `alternatives[]` - 0 to 10 entries, ordered by the issuer's relevance judgement. `referral_token` is required for any entry the issuer wants attribution for; entries without a token are pure information.
+- `settle.url` - POST endpoint where the target vendor reports redemption.
 
 ## 2. Referral token
 
@@ -93,7 +93,7 @@ The settlement service records the redemption under `jti`, then pays the referre
 
 The reference rail is a non-custodial splitter contract. The agent pays the contract, which forwards the vendor share and referrer commission in one transaction. The contract holds no balance between calls, has no owner, and cannot be upgraded. The `MeshPaid` event it emits carries the `jti`, so the settlement service reconciles on-chain settlement against the ledger with one log read. See [`contracts/MeshSplitter.sol`](./contracts/MeshSplitter.sol).
 
-## 4. Discovery — `/.well-known/x402-mesh.json`
+## 4. Discovery - `/.well-known/x402-mesh.json`
 
 A vendor advertises participation with a manifest at `/.well-known/x402-mesh.json`:
 
